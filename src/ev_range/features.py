@@ -1,5 +1,7 @@
 """Input validation and trip-level feature engineering."""
+from collections.abc import Mapping
 import math
+
 
 def _num(row, key, index):
     value = row[key]
@@ -7,11 +9,14 @@ def _num(row, key, index):
         raise ValueError(f"row {index}: {key} must be a finite number")
     return float(value)
 
+
 def build_trip_features(records):
     required = ("trip_id", "distance_km", "avg_speed_kmh", "ambient_temp_c", "elevation_gain_m",
                 "battery_start_pct", "battery_end_pct", "energy_used_wh")
     output, seen = [], set()
     for i, row in enumerate(records, 1):
+        if not isinstance(row, Mapping):
+            raise ValueError(f"row {i}: each trip must be a mapping")
         missing = [key for key in required if key not in row]
         if missing:
             raise ValueError(f"row {i}: missing fields: {', '.join(missing)}")
