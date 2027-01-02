@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+.env
+data/*.csv
+models/*.joblib
+models/metrics.json
+*.py[cod]
+.DS_Store
