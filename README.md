@@ -1,41 +1,82 @@
-# EV Range Intelligence
+# EV Range Intelligence 🔋
 
-An end-to-end machine-learning project for analysing electric-vehicle trip telemetry, estimating driving range, and flagging unusual energy-consumption patterns.
+An end-to-end machine-learning application for synthetic electric-vehicle telemetry analysis, estimated driving-range prediction, and unusual-trip detection.
 
-> **Project status:** MVP implementation. The repository includes synthetic-data generation, feature engineering, supervised range prediction, unsupervised anomaly detection, a Streamlit dashboard, automated tests, and GitHub Actions CI.
+![Python](https://img.shields.io/badge/Python-3.11+-blue)
+![ML](https://img.shields.io/badge/ML-scikit--learn-orange)
+![Dashboard](https://img.shields.io/badge/UI-Streamlit-red)
+![CI](https://github.com/arunsinghdarbar1-droid/EV-Range-Intelligence/actions/workflows/ci.yml/badge.svg)
 
-## What it does
+## Features
 
-- Generates reproducible, realistic synthetic EV trip telemetry.
-- Engineers driving, battery, temperature, payload, traffic, and energy features.
-- Predicts estimated driving range with a Random Forest regressor.
-- Detects unusual trips with a scaled Isolation Forest model.
-- Reports MAE, RMSE, and R² on a held-out test split.
-- Provides an interactive dashboard and downloadable scored trip data.
+- Reproducible synthetic EV telemetry generation with configurable trip count and seed.
+- Input validation and feature engineering for speed, temperature, payload, traffic, battery health, and elevation.
+- Random Forest regression for estimated driving range.
+- Isolation Forest anomaly detection to flag trips for human review.
+- Holdout evaluation with MAE, RMSE, R² and anomaly precision/recall/F1 where labels are available.
+- Interactive Streamlit dashboard with fleet KPIs, charts, anomaly review, CSV export, and a trip estimator.
+- Pytest coverage and GitHub Actions CI.
 
 ## Architecture
 
 ```text
-Synthetic EV telemetry
+generate_telemetry.py
         |
         v
- Feature engineering
+build_features.py
         |
-        +----------------------+
-        |                      |
-        v                      v
- Range prediction       Anomaly detection
- Random Forest          Isolation Forest
-        |                      |
-        +-----------+----------+
-                    v
-          Scored trip dataset
-                    |
-                    v
-           Streamlit dashboard
+        +----------------------------+
+        |                            |
+        v                            v
+train_models.py               Isolation Forest
+Random Forest                 anomaly scoring
+        |                            |
+        +-------------+--------------+
+                      v
+                 pipeline.py
+                      |
+                      v
+              scored_trips.csv
+                      |
+                      v
+                 app.py
+              Streamlit UI
 ```
 
-## Repository structure
+## Quick start
+
+Python 3.11 or later is recommended.
+
+```bash
+python -m venv .venv
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# macOS/Linux
+source .venv/bin/activate
+
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python pipeline.py
+streamlit run app.py
+```
+
+Optional: generate a custom dataset directly:
+
+```bash
+python generate_telemetry.py --trips 5000 --seed 21
+python build_features.py
+python train_models.py
+```
+
+Run automated tests:
+
+```bash
+pytest -q
+```
+
+## Project structure
 
 ```text
 .
@@ -46,64 +87,49 @@ Synthetic EV telemetry
 ├── pipeline.py
 ├── train_models.py
 ├── requirements.txt
-├── tests/test_pipeline.py
-├── data/                 # generated CSVs (git-ignored)
-└── models/               # trained models and metrics (git-ignored)
+├── tests/
+│   ├── conftest.py
+│   └── test_pipeline.py
+├── data/       # generated CSV files (ignored by Git)
+└── models/     # trained model files and metrics (ignored by Git)
 ```
 
-## Quick start
+## Model design and leakage prevention
 
-Python 3.11+ is recommended.
+The range target is derived from simulated battery capacity, battery state-of-health, and trip energy consumption. The regressor intentionally uses pre-/context-trip variables such as average speed, ambient temperature, elevation per 100 km, payload, AC use, battery health, and traffic.
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS/Linux:
-source .venv/bin/activate
+It does **not** use realised energy-per-kilometre or post-trip state-of-charge drop as predictors. Those values would reveal information from the completed trip and create target leakage in a prospective range estimate.
 
-pip install -r requirements.txt
-python generate_telemetry.py --trips 2500 --seed 42
-python build_features.py
-python train_models.py
-python pipeline.py
-streamlit run app.py
-```
+The anomaly detector is an Isolation Forest trained on the training split. It flags unusual patterns for review; an anomaly flag is not a diagnosis of battery damage.
 
-The pipeline creates `data/ev_telemetry.csv`, `data/ev_features.csv`, and `data/scored_trips.csv`, plus model files and evaluation metrics in `models/`.
+## Evaluation
 
-## Test
+The pipeline writes `models/metrics.json` containing:
 
-```bash
-pytest -q
-```
+| Metric | Meaning |
+|---|---|
+| MAE | Mean absolute range error in km |
+| RMSE | Root mean squared range error in km |
+| R² | Explained variance score on the holdout split |
+| Precision / Recall / F1 | Anomaly detection metrics against injected synthetic labels |
 
-GitHub Actions runs the tests and the full pipeline on pushes and pull requests targeting `main`.
+Metrics are generated at runtime and are deliberately not committed as fixed claims. Results on synthetic data are not evidence of real-world vehicle performance.
 
-## Model details
+## Limitations and responsible use
 
-### Range estimation
-A Random Forest regressor learns the relationship between trip conditions, battery state, and estimated range. The dataset is split into training and test partitions using a fixed random seed. The evaluation reports:
+This project currently uses synthetic telemetry. It is an engineering and ML demonstration, not a battery diagnostic tool and not suitable for safety-critical range decisions. A production-grade model requires validated, consented vehicle data across vehicle models, battery chemistries, routes, seasons, and driving behaviours, plus temporal and external validation.
 
-- **MAE:** average absolute range error, in kilometres.
-- **RMSE:** square-root mean squared error, in kilometres.
-- **R²:** proportion of target variance explained by the model.
+## Roadmap
 
-### Anomaly detection
-An Isolation Forest identifies trips with unusual feature patterns. Its output is a review signal, not proof of a battery fault. The synthetic generator includes a small labelled set of injected high-consumption trips for demonstration and evaluation.
-
-## Data and limitations
-
-This repository uses **synthetic data**. It is suitable for software demonstrations and experimentation, not for diagnosing real batteries or making safety-critical range claims. A production system should be trained and validated on consented, real vehicle telemetry across vehicle models, battery chemistries, routes, seasons, and driving conditions. The range target is derived from the simulated battery capacity and trip energy; it is not an independent real-world measurement.
-
-## Next improvements
-
-- Validate against a public or consented real-world EV dataset.
-- Add temporal validation and model calibration.
-- Compare tree models with gradient boosting.
-- Add drift monitoring and explainability with feature importance/SHAP.
-- Add vehicle-specific battery capacity and charging-cycle history.
+- [x] Synthetic telemetry generator
+- [x] Feature engineering and input checks
+- [x] Range regression and anomaly detection
+- [x] Streamlit analytics dashboard
+- [x] Automated tests and CI
+- [ ] Validate with a real public EV dataset
+- [ ] Add explainability and model drift monitoring
+- [ ] Add vehicle profiles and charging-cycle history
 
 ## License
 
-Released under the MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).
