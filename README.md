@@ -106,4 +106,4 @@ This repository uses **synthetic data**. It is suitable for software demonstrati
 
 ## License
 
-MIT (add a LICENSE file before distributing the project under this license).
+Released under the MIT License. See [LICENSE](LICENSE) for details.
